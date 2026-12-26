@@ -50,6 +50,7 @@ public abstract class AbstractConnectorBlockEntity extends SmartBlockEntity impl
 
 	private boolean wasContraption = false;
 	private boolean firstTick = true;
+	private boolean externalUpdatePending = false;
 
 	protected LazyOptional<IEnergyStorage> capability = this.createEmptyHandler();
 	protected LazyOptional<IEnergyStorage> external = LazyOptional.empty();
@@ -261,6 +262,10 @@ public abstract class AbstractConnectorBlockEntity extends SmartBlockEntity impl
 	@Override
 	public void tick() {
 		if (this.firstTick) firstTick();
+		if (this.externalUpdatePending) {
+			this.externalUpdatePending = false;
+			updateExternalEnergyStorage();
+		}
 
 		// Check if we need to drop any wires due to contraption.
 		if (!this.wireCache.isEmpty() && !isRemoved()) handleWireCache(level, this.wireCache);
@@ -361,6 +366,10 @@ public abstract class AbstractConnectorBlockEntity extends SmartBlockEntity impl
 	}
 
 	public void updateExternalEnergyStorage() {
+		if (level == null) {
+			external = LazyOptional.empty();
+			return;
+		}
 		var side = getBlockState().getValue(AbstractConnectorBlock.FACING);
 		if (!level.isLoaded(worldPosition.relative(side))) {
 			external = LazyOptional.empty();
@@ -376,7 +385,7 @@ public abstract class AbstractConnectorBlockEntity extends SmartBlockEntity impl
 		// Make sure the side isn't already cached.
 		if (le.equals(external)) return;
 		external = le;
-		le.addListener((es) -> updateExternalEnergyStorage());
+		le.addListener((es) -> this.externalUpdatePending = true);
 	}
 
 	@Override
